@@ -1,0 +1,305 @@
+import json
+import os
+
+# ==========================================
+# KONFIGURASI DAN DATA AWAL
+# ==========================================
+NAMA_FILE = "hijabna_database.json"
+inventory = []  # List of Dictionaries
+
+# Data spesifik sesuai permintaan soal (untuk inisialisasi awal)
+DATA_KATALOG_AWAL = [
+    {"nama": "Pashmina ceruty", "kategori": "Pashmina", "harga": 30000, "stok": 272},
+    {"nama": "Pashmina viscose", "kategori": "Pashmina", "harga": 70000, "stok": 506},
+    {"nama": "Paris jadul", "kategori": "Segiempat", "harga": 27000, "stok": 915},
+    {"nama": "Bella square", "kategori": "Segiempat", "harga": 25000, "stok": 631},
+    {"nama": "Hijab sproty", "kategori": "Bergo", "harga": 30000, "stok": 518},
+    {"nama": "Hijab pet tebal", "kategori": "Bergo", "harga": 45000, "stok": 590}
+]
+
+# ==========================================
+# 1. FILE HANDLING (SAVE & LOAD)
+# ==========================================
+def generate_id(index):
+    """Membuat ID rapi: H001, H002, dst"""
+    return f"H{index + 1:03d}"
+
+def load_data():
+    """Membaca data dari JSON. Jika file tidak ada, buat data awal otomatis."""
+    global inventory
+
+    if os.path.exists(NAMA_FILE):
+        try:
+            with open(NAMA_FILE, 'r') as file:
+                inventory = json.load(file)
+        except Exception:
+            inventory = []
+    else:
+        # LOGIKA AUTO-SEEDING (Mengisi data awal sesuai soal)
+        print(">> File database belum ada. Menginisialisasi data katalog awal...")
+        inventory = []
+        for i, item in enumerate(DATA_KATALOG_AWAL):
+            item_baru = {
+                "id": generate_id(i),
+                "nama": item["nama"],
+                "kategori": item["kategori"],
+                "harga": item["harga"],
+                "stok": item["stok"]
+            }
+            inventory.append(item_baru)
+        save_data()
+
+def save_data():
+    """Menyimpan List of Dictionaries ke file JSON."""
+    try:
+        with open(NAMA_FILE, 'w') as file:
+            json.dump(inventory, file, indent=4)
+    except Exception as e:
+        print(f"Error menyimpan data: {e}")
+
+# ==========================================
+# UTILITY (Fungsi Bantuan)
+# ==========================================
+def input_angka(pesan):
+    """Validasi input agar user wajib memasukkan angka"""
+    while True:
+        try:
+            val = input(pesan)
+            if not val: return 0
+            return int(val)
+        except ValueError:
+            print(">> Input harus berupa angka valid!")
+
+def format_rupiah(angka):
+    return f"Rp {angka:,.0f}"
+
+# ==========================================
+# IMPLEMENTASI 8 FITUR WAJIB
+# ==========================================
+
+# 1. TAMPILKAN KATALOG / LIHAT DATA
+def tampilkan_katalog(data_sumber=None):
+    # Jika data_sumber kosong, pakai inventory global
+    data = data_sumber if data_sumber is not None else inventory
+
+    if not data:
+        print("\n>> Data Katalog Kosong.")
+        return
+
+    print("\n" + "="*85)
+    print(f"| {'ID':<6} | {'Nama Produk':<20} | {'Kategori':<12} | {'Harga':>12} | {'Stok':>6} |")
+    print("="*85)
+    for item in data:
+        print(f"| {item['id']:<6} | {item['nama']:<20} | {item['kategori']:<12} | {format_rupiah(item['harga']):>12} | {item['stok']:>6} |")
+    print("="*85)
+
+# 2. TAMBAH DATA
+def tambah_data():
+    print("\n[ TAMBAH DATA BARU ]")
+    nama = input("Nama Hijab : ")
+    kategori = input("Kategori   : ")
+    harga = input_angka("Harga      : ")
+    stok = input_angka("Stok       : ")
+
+    # Generate ID baru: Ambil angka ID terakhir + 1
+    if inventory:
+        last_id_str = inventory[-1]['id'] # misal "H006"
+        last_num = int(last_id_str[1:])   # ambil 6
+        new_id = f"H{last_num + 1:03d}"   # jadi "H007"
+    else:
+        new_id = "H001"
+
+    data_baru = {
+        "id": new_id,
+        "nama": nama,
+        "kategori": kategori,
+        "harga": harga,
+        "stok": stok
+    }
+
+    inventory.append(data_baru)
+    save_data()
+    print(f">> Berhasil menambah {nama} dengan ID {new_id}")
+
+# 3. EDIT DATA
+def edit_data():
+    print("\n[ EDIT DATA ]")
+    tampilkan_katalog()
+    target_id = input("Masukkan ID Produk: ")
+
+    found = False
+    for item in inventory:
+        if item['id'] == target_id:
+            print(f">> Sedang mengedit: {item['nama']}")
+
+            # Input kosong artinya tidak jadi diubah
+            nama_baru = input(f"Nama Baru ({item['nama']}): ")
+            if nama_baru: item['nama'] = nama_baru
+
+            kat_baru = input(f"Kategori Baru ({item['kategori']}): ")
+            if kat_baru: item['kategori'] = kat_baru
+
+            try:
+                hrg_str = input(f"Harga Baru ({item['harga']}): ")
+                if hrg_str: item['harga'] = int(hrg_str)
+
+                stok_str = input(f"Stok Baru ({item['stok']}): ")
+                if stok_str: item['stok'] = int(stok_str)
+            except ValueError:
+                print(">> Input angka salah, harga/stok tidak berubah.")
+
+            found = True
+            save_data()
+            print(">> Data berhasil diperbarui.")
+            break
+
+    if not found:
+        print(">> ID tidak ditemukan.")
+
+# 4. HAPUS DATA
+def hapus_data():
+    print("\n[ HAPUS DATA ]")
+    target_id = input("Masukkan ID Produk yang akan dihapus: ")
+
+    global inventory
+    # Filter list: Ambil semua item KECUALI yang ID-nya target
+    data_baru = [item for item in inventory if item['id'] != target_id]
+
+    if len(data_baru) < len(inventory):
+        inventory = data_baru
+        save_data()
+        print(">> Data berhasil dihapus permanen.")
+    else:
+        print(">> ID tidak ditemukan.")
+
+# 5. PENCARIAN
+def cari_data():
+    print("\n[ PENCARIAN ]")
+    keyword = input("Cari nama atau kategori: ").lower()
+
+    # List comprehension untuk filter
+    hasil = [
+        item for item in inventory
+        if keyword in item['nama'].lower() or keyword in item['kategori'].lower()
+    ]
+
+    if hasil:
+        print(f">> Ditemukan {len(hasil)} produk:")
+        tampilkan_katalog(hasil)
+    else:
+        print(">> Tidak ada data yang cocok.")
+
+# 6. PENGURUTAN DATA
+def urutkan_data():
+    print("\n[ PENGURUTAN DATA ]")
+    print("1. Harga Termurah")
+    print("2. Harga Termahal")
+    print("3. Nama A-Z")
+    print("4. Stok Terbanyak")
+    pilihan = input("Pilih pengurutan: ")
+
+    if pilihan == "1":
+        inventory.sort(key=lambda x: x['harga'])
+    elif pilihan == "2":
+        inventory.sort(key=lambda x: x['harga'], reverse=True)
+    elif pilihan == "3":
+        inventory.sort(key=lambda x: x['nama'])
+    elif pilihan == "4":
+        inventory.sort(key=lambda x: x['stok'], reverse=True)
+    else:
+        print(">> Pilihan tidak valid.")
+        return
+
+    print(">> Data telah diurutkan sementara.")
+    tampilkan_katalog()
+    # Note: Kita tidak memanggil save_data() disini agar urutan ID asli di file tidak berantakan,
+    # tapi sorting tetap tampil di layar.
+
+# 7. KALKULASI BISNIS (TRANSAKSI & DISKON)
+def kalkulasi_bisnis():
+    print("\n[ KASIR / TRANSAKSI ]")
+    tampilkan_katalog()
+    target_id = input("Masukkan ID Produk: ")
+
+    item_pilih = None
+    for item in inventory:
+        if item['id'] == target_id:
+            item_pilih = item
+            break
+
+    if item_pilih:
+        qty = input_angka(f"Beli '{item_pilih['nama']}' berapa pcs? ")
+
+        if qty > item_pilih['stok']:
+            print(f">> Stok tidak mencukupi! Sisa stok: {item_pilih['stok']}")
+            return
+
+        # Hitung Dasar
+        total_harga = item_pilih['harga'] * qty
+        diskon = 0
+        keterangan_diskon = "-"
+
+        # LOGIKA BISNIS: Diskon 10% jika beli lebih dari 3 pcs
+        if qty > 3:
+            diskon = total_harga * 0.10
+            keterangan_diskon = "Diskon Grosir 10% (>3 pcs)"
+
+        bayar_akhir = total_harga - diskon
+
+        # Kurangi Stok dan Simpan
+        item_pilih['stok'] -= qty
+        save_data()
+
+        # Cetak Struk
+        print("\n" + "="*35)
+        print("     STRUK HIJAB'NA SHOP")
+        print("="*35)
+        print(f"Item   : {item_pilih['nama']}")
+        print(f"Harga  : {format_rupiah(item_pilih['harga'])}")
+        print(f"Qty    : {qty}")
+        print(f"Subtot : {format_rupiah(total_harga)}")
+        print(f"Diskon : {format_rupiah(diskon)}")
+        if diskon > 0:
+            print(f"Info   : {keterangan_diskon}")
+        print("-" * 35)
+        print(f"TOTAL  : {format_rupiah(bayar_akhir)}")
+        print("="*35)
+    else:
+        print(">> ID Produk tidak valid.")
+
+# ==========================================
+# MENU UTAMA
+# ==========================================
+def main():
+    load_data() # Wajib dipanggil di awal
+
+    while True:
+        print("\n=== MENU UTAMA HIJAB'NA SHOP ===")
+        print("1. Tampilkan Katalog")
+        print("2. Tambah Data")
+        print("3. Lihat Data (Pencarian Spesifik)")
+        print("4. Edit Data")
+        print("5. Hapus Data")
+        print("6. Pencarian Data")
+        print("7. Kalkulasi Bisnis (Kasir)")
+        print("8. Urutkan Data")
+        print("0. Keluar")
+
+        pilihan = input("Pilih Menu: ")
+
+        if pilihan == "1": tampilkan_katalog()
+        elif pilihan == "2": tambah_data()
+        elif pilihan == "3": tampilkan_katalog() # Lihat data sama dengan tampil katalog
+        elif pilihan == "4": edit_data()
+        elif pilihan == "5": hapus_data()
+        elif pilihan == "6": cari_data()
+        elif pilihan == "7": kalkulasi_bisnis()
+        elif pilihan == "8": urutkan_data()
+        elif pilihan == "0":
+            print("Terima kasih telah menggunakan sistem HIJAB'NA SHOP.")
+            break
+        else:
+            print("Pilihan tidak valid.")
+
+if __name__ == "__main__":
+    main()
